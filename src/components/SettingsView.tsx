@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AxDesktopRuntimeInfo } from '../types/electron';
 import {
   AppView,
   BankSelection,
@@ -34,6 +35,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [ipDraft, setIpDraft] = useState(settings.ipAddress);
   const [ipSavedMessage, setIpSavedMessage] = useState('');
   const [ipError, setIpError] = useState('');
+  const [desktopInfo, setDesktopInfo] = useState<AxDesktopRuntimeInfo | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    if (window.axDesktop?.isDesktop) {
+      window.axDesktop
+        .getRuntimeInfo()
+        .then((info) => {
+          if (mounted) setDesktopInfo(info);
+        })
+        .catch(() => {
+          // Ignore if preload unavailable
+        });
+    }
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleSaveIp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +75,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <h1 className="text-2xl font-bold text-slate-100">Configurações</h1>
           <p className="mt-1 text-sm text-slate-400">
             Parâmetros de rede local da DUONN Axios 24, sensibilidade de controles, atalhos e preferências visuais.
+            {desktopInfo && (
+              <span className="ml-2 font-mono-tabular text-sky-400">
+                · Desktop v{desktopInfo.appVersion} ({desktopInfo.platform}/{desktopInfo.arch})
+              </span>
+            )}
           </p>
         </div>
 

@@ -4,6 +4,7 @@ import {
   ConnectionStatus,
   MainBusState,
   MixerSnapshot,
+  SignalClassification,
 } from '../types/mixer';
 import {
   clampFaderDb,
@@ -29,6 +30,10 @@ export interface IMixerTransport {
   sendChannelMute(channelId: number, muted: boolean): void;
   sendChannelSolo(channelId: number, solo: boolean): void;
   sendChannelLabel(channelId: number, label: string): void;
+  sendMainLeftFader?(faderDb: number): void;
+  sendMainRightFader?(faderDb: number): void;
+  sendMainLeftMute?(muted: boolean): void;
+  sendMainRightMute?(muted: boolean): void;
   sendMainFader(faderDb: number): void;
   sendMainMute(muted: boolean): void;
 }
@@ -69,21 +74,26 @@ function createInitialChannels(): ChannelState[] {
 
 function createInitialMain(): MainBusState {
   return {
-    faderDb: 0.0,
+    faderLeftDb: 0.0,
+    faderRightDb: 0.0,
+    mutedLeft: false,
+    mutedRight: false,
     muted: false,
     meterLeftDb: METER_MIN_DB,
     meterRightDb: METER_MIN_DB,
     peakLeftDb: METER_MIN_DB,
     peakRightDb: METER_MIN_DB,
+    clippedLeft: false,
+    clippedRight: false,
     clipped: false,
+    signalStatusLeft: 'low',
+    signalStatusRight: 'low',
     signalStatus: 'low',
   };
 }
 
 function createSimProfiles(): ChannelSimProfile[] {
   return Array.from({ length: 24 }, (_, idx) => {
-    // Spread realistic signal behaviors across channels:
-    // some strong/adequate, a couple quiet, occasional elevated transient
     const presetEnergies = [
       0.72, 0.56, 0.48, 0.61, 0.58, 0.57, 0.76, 0.52,
       0.52, 0.84, 0.78, 0.44, 0.36, 0.34, 0.42, 0.50,
@@ -96,6 +106,19 @@ function createSimProfiles(): ChannelSimProfile[] {
       burstChance: idx === 9 || idx === 0 ? 0.045 : 0.015,
     };
   });
+}
+
+function worstSignalStatus(
+  a: SignalClassification,
+  b: SignalClassification
+): SignalClassification {
+  const rank: Record<SignalClassification, number> = {
+    low: 0,
+    adequate: 1,
+    high: 2,
+    clipping: 3,
+  };
+  return rank[a] >= rank[b] ? a : b;
 }
 
 /**
@@ -217,7 +240,6 @@ export class MixerConnection {
       return;
     }
 
-    // Modo de espera para comunicação futura via rede Wi-Fi local
     if (this.simTimer !== null) {
       window.clearInterval(this.simTimer);
       this.simTimer = null;
@@ -236,7 +258,6 @@ export class MixerConnection {
       return;
     }
 
-    // Sem protocolo oficial configurado: zera medidores para nunca exibir dados simulados como reais
     const clearedChannels = this.snapshot.channels.map((ch) => ({
       ...ch,
       meterDb: METER_MIN_DB,
@@ -258,7 +279,11 @@ export class MixerConnection {
         meterRightDb: METER_MIN_DB,
         peakLeftDb: METER_MIN_DB,
         peakRightDb: METER_MIN_DB,
+        clippedLeft: false,
+        clippedRight: false,
         clipped: false,
+        signalStatusLeft: 'low',
+        signalStatusRight: 'low',
         signalStatus: 'low',
       },
     };
@@ -270,7 +295,6 @@ export class MixerConnection {
       await this.externalTransport.connect(this.snapshot.ipAddress);
       return this.snapshot.status;
     }
-    // Retorna explicitamente que o adaptador de protocolo ainda não está integrado
     return 'standby_unconfigured';
   }
 
@@ -289,7 +313,6 @@ export class MixerConnection {
   public adjustChannelFader(channelId: number, deltaDb: number): void {
     const target = this.snapshot.channels.find((c) => c.id === channelId);
     if (!target) return;
-    // Se estiver em -Inf (-80), subir um passo coloca em -60 dB para resposta ágil
     const base = target.faderDb <= -79.5 && deltaDb > 0 ? -60 : target.faderDb;
     this.setChannelFader(channelId, base + deltaDb);
   }
@@ -350,37 +373,133 @@ export class MixerConnection {
     this.emit();
   }
 
-  // --- Controles da Saída Principal (MAIN) ---
+  // --- Controles Independentes da Saída Principal (MASTER L e MASTER R) ---
 
+  public setMainLeftFader(faderDb: number): void {
+    const clamped = clampFaderDb(faderDb);
+    this.snapshot = {
+      ...this.snapshot,
+      main: { ...this.snapshot.main, faderLeftDb: clamped },
+    };
+    this.externalTransport?.sendMainLeftFader?.(clamped);
+    this.emit();
+  }
+
+  public adjustMainLeftFader(deltaDb: number): void {
+    const base =
+      this.snapshot.main.faderLeftDb <= -79.5 && deltaDb > 0
+        ? -60
+        : this.snapshot.main.faderLeftDb;
+    this.setMainLeftFader(base + deltaDb);
+  }
+
+  public setMainRightFader(faderDb: number): void {
+    const clamped = clampFaderDb(faderDb);
+    this.snapshot = {
+      ...this.snapshot,
+      main: { ...this.snapshot.main, faderRightDb: clamped },
+    };
+    this.externalTransport?.sendMainRightFader?.(clamped);
+    this.emit();
+  }
+
+  public adjustMainRightFader(deltaDb: number): void {
+    const base =
+      this.snapshot.main.faderRightDb <= -79.5 && deltaDb > 0
+        ? -60
+        : this.snapshot.main.faderRightDb;
+    this.setMainRightFader(base + deltaDb);
+  }
+
+  public resetBothMainsToUnity(): void {
+    this.snapshot = {
+      ...this.snapshot,
+      main: {
+        ...this.snapshot.main,
+        faderLeftDb: 0.0,
+        faderRightDb: 0.0,
+      },
+    };
+    this.externalTransport?.sendMainLeftFader?.(0.0);
+    this.externalTransport?.sendMainRightFader?.(0.0);
+    this.externalTransport?.sendMainFader(0.0);
+    this.emit();
+  }
+
+  public setMainLeftMute(muted: boolean): void {
+    const mutedRight = this.snapshot.main.mutedRight;
+    this.snapshot = {
+      ...this.snapshot,
+      main: {
+        ...this.snapshot.main,
+        mutedLeft: muted,
+        muted: muted && mutedRight,
+      },
+    };
+    this.externalTransport?.sendMainLeftMute?.(muted);
+    this.emit();
+  }
+
+  public toggleMainLeftMute(): void {
+    this.setMainLeftMute(!this.snapshot.main.mutedLeft);
+  }
+
+  public setMainRightMute(muted: boolean): void {
+    const mutedLeft = this.snapshot.main.mutedLeft;
+    this.snapshot = {
+      ...this.snapshot,
+      main: {
+        ...this.snapshot.main,
+        mutedRight: muted,
+        muted: mutedLeft && muted,
+      },
+    };
+    this.externalTransport?.sendMainRightMute?.(muted);
+    this.emit();
+  }
+
+  public toggleMainRightMute(): void {
+    this.setMainRightMute(!this.snapshot.main.mutedRight);
+  }
+
+  // Métodos combinados mantidos para compatibilidade de atalhos e transporte legado
   public setMainFader(faderDb: number): void {
     const clamped = clampFaderDb(faderDb);
     this.snapshot = {
       ...this.snapshot,
-      main: { ...this.snapshot.main, faderDb: clamped },
+      main: {
+        ...this.snapshot.main,
+        faderLeftDb: clamped,
+        faderRightDb: clamped,
+      },
     };
     this.externalTransport?.sendMainFader(clamped);
     this.emit();
   }
 
   public adjustMainFader(deltaDb: number): void {
-    const base =
-      this.snapshot.main.faderDb <= -79.5 && deltaDb > 0
-        ? -60
-        : this.snapshot.main.faderDb;
-    this.setMainFader(base + deltaDb);
+    this.adjustMainLeftFader(deltaDb);
+    this.adjustMainRightFader(deltaDb);
   }
 
   public setMainMute(muted: boolean): void {
     this.snapshot = {
       ...this.snapshot,
-      main: { ...this.snapshot.main, muted },
+      main: {
+        ...this.snapshot.main,
+        mutedLeft: muted,
+        mutedRight: muted,
+        muted,
+      },
     };
     this.externalTransport?.sendMainMute(muted);
     this.emit();
   }
 
   public toggleMainMute(): void {
-    this.setMainMute(!this.snapshot.main.muted);
+    const anyUnmuted =
+      !this.snapshot.main.mutedLeft || !this.snapshot.main.mutedRight;
+    this.setMainMute(anyUnmuted);
   }
 
   // --- Utilitários de Monitoramento (Modo Demonstração) ---
@@ -392,18 +511,22 @@ export class MixerConnection {
       peakHoldDb: ch.meterDb,
       signalStatus: classifySignal(ch.meterDb, false),
     }));
+    const statusLeft = classifySignal(this.snapshot.main.meterLeftDb, false);
+    const statusRight = classifySignal(this.snapshot.main.meterRightDb, false);
+
     this.snapshot = {
       ...this.snapshot,
       channels,
       main: {
         ...this.snapshot.main,
+        clippedLeft: false,
+        clippedRight: false,
         clipped: false,
         peakLeftDb: this.snapshot.main.meterLeftDb,
         peakRightDb: this.snapshot.main.meterRightDb,
-        signalStatus: classifySignal(
-          Math.max(this.snapshot.main.meterLeftDb, this.snapshot.main.meterRightDb),
-          false
-        ),
+        signalStatusLeft: statusLeft,
+        signalStatusRight: statusRight,
+        signalStatus: worstSignalStatus(statusLeft, statusRight),
       },
     };
     this.emit();
@@ -440,7 +563,8 @@ export class MixerConnection {
     const t = this.simTickCount * 0.14;
     const anySolo = this.snapshot.channels.some((c) => c.solo);
 
-    let sumLinearPower = 0;
+    let sumLinearPowerLeft = 0;
+    let sumLinearPowerRight = 0;
 
     const channels = this.snapshot.channels.map((ch, idx) => {
       const profile = this.simProfiles[idx];
@@ -449,19 +573,15 @@ export class MixerConnection {
       const jitter = (Math.random() - 0.5) * 0.18;
       const burst = Math.random() < profile.burstChance ? 0.24 : 0;
 
-      // Raw simulated preamp signal before fader
       const rawEnergy = Math.max(
         0.02,
         Math.min(1.06, profile.baseEnergy + waveA * 0.14 + waveB * 0.09 + jitter + burst)
       );
 
-      // Map energy to dBFS (-68 to 0) and reflect fader attenuation/boost subtly
-      // When channel is muted, post-fader level drops; still show subtle floor so user knows simulation runs
       const faderInfluence = ch.muted ? -50 : Math.max(-45, Math.min(8, ch.faderDb * 0.65));
       const rawDb = -52 + rawEnergy * 48 + faderInfluence * 0.38;
       const targetMeterDb = Math.max(METER_MIN_DB, Math.min(METER_MAX_DB, rawDb));
 
-      // Smooth ballistics (fast attack, natural release)
       const smoothedDb =
         targetMeterDb > ch.meterDb
           ? ch.meterDb + (targetMeterDb - ch.meterDb) * 0.72
@@ -477,11 +597,13 @@ export class MixerConnection {
       const clipped = ch.clipped || isClippingNow;
       const signalStatus = classifySignal(smoothedDb, clipped);
 
-      // Contribute to MAIN bus if not muted (and respects solo state)
       const contributesToMain = !ch.muted && (!anySolo || ch.solo) && ch.faderDb > -79;
       if (contributesToMain) {
         const channelPostDb = smoothedDb + ch.faderDb * 0.25;
-        sumLinearPower += Math.pow(10, channelPostDb / 20) * 0.16;
+        const linearContribution = Math.pow(10, channelPostDb / 20) * 0.16;
+        // Pequena variação estéreo simulada para refletir independência entre barramentos L e R
+        sumLinearPowerLeft += linearContribution * (idx % 2 === 0 ? 1.04 : 0.94);
+        sumLinearPowerRight += linearContribution * (idx % 2 === 1 ? 1.04 : 0.96);
       }
 
       return {
@@ -493,23 +615,27 @@ export class MixerConnection {
       };
     });
 
-    // Compute simulated MAIN L/R meters
-    const mainMuted = this.snapshot.main.muted;
-    const baseMainDb =
-      mainMuted || sumLinearPower <= 0.0001
-        ? METER_MIN_DB
-        : 20 * Math.log10(sumLinearPower) + this.snapshot.main.faderDb * 0.75;
-
-    const targetLeft = Math.max(
-      METER_MIN_DB,
-      Math.min(METER_MAX_DB, baseMainDb + (Math.random() - 0.5) * 1.4)
-    );
-    const targetRight = Math.max(
-      METER_MIN_DB,
-      Math.min(METER_MAX_DB, baseMainDb + (Math.random() - 0.5) * 1.4)
-    );
-
     const prevMain = this.snapshot.main;
+
+    // Cálculo independente do barramento MASTER L (Retorno)
+    const rawLeftDb =
+      prevMain.mutedLeft || prevMain.faderLeftDb <= -79.5 || sumLinearPowerLeft <= 0.0001
+        ? METER_MIN_DB
+        : 20 * Math.log10(sumLinearPowerLeft) +
+          prevMain.faderLeftDb * 0.78 +
+          (Math.random() - 0.5) * 1.4;
+
+    // Cálculo independente do barramento MASTER R (Caixas Principais)
+    const rawRightDb =
+      prevMain.mutedRight || prevMain.faderRightDb <= -79.5 || sumLinearPowerRight <= 0.0001
+        ? METER_MIN_DB
+        : 20 * Math.log10(sumLinearPowerRight) +
+          prevMain.faderRightDb * 0.78 +
+          (Math.random() - 0.5) * 1.4;
+
+    const targetLeft = Math.max(METER_MIN_DB, Math.min(METER_MAX_DB, rawLeftDb));
+    const targetRight = Math.max(METER_MIN_DB, Math.min(METER_MAX_DB, rawRightDb));
+
     const meterLeftDb =
       targetLeft > prevMain.meterLeftDb
         ? prevMain.meterLeftDb + (targetLeft - prevMain.meterLeftDb) * 0.7
@@ -531,8 +657,10 @@ export class MixerConnection {
       this.mainPeakTimestampRight = now;
     }
 
-    const maxMainDb = Math.max(meterLeftDb, meterRightDb);
-    const mainClipped = prevMain.clipped || maxMainDb >= -0.6;
+    const clippedLeft = prevMain.clippedLeft || meterLeftDb >= -0.6;
+    const clippedRight = prevMain.clippedRight || meterRightDb >= -0.6;
+    const signalStatusLeft = classifySignal(meterLeftDb, clippedLeft);
+    const signalStatusRight = classifySignal(meterRightDb, clippedRight);
 
     this.snapshot = {
       ...this.snapshot,
@@ -543,8 +671,12 @@ export class MixerConnection {
         meterRightDb: Math.round(meterRightDb * 10) / 10,
         peakLeftDb: Math.round(peakLeftDb * 10) / 10,
         peakRightDb: Math.round(peakRightDb * 10) / 10,
-        clipped: mainClipped,
-        signalStatus: classifySignal(maxMainDb, mainClipped),
+        clippedLeft,
+        clippedRight,
+        clipped: clippedLeft || clippedRight,
+        signalStatusLeft,
+        signalStatusRight,
+        signalStatus: worstSignalStatus(signalStatusLeft, signalStatusRight),
       },
     };
     this.emit();

@@ -184,58 +184,85 @@ export const MonitoringView: React.FC<MonitoringViewProps> = ({
         </div>
       </div>
 
-      {/* MAIN Bus Monitoring Bar */}
-      <div className="rounded-lg border border-[#2D3646] bg-[#131820] p-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
+      {/* MASTER L & MASTER R Independent Bus Monitoring */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-lg border border-[#2D3646] bg-[#131820] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
               <h2 className="text-sm font-bold text-slate-100">
-                Saída Principal (MAIN L/R)
+                MASTER L — Sistema de Retorno
               </h2>
-              <span
-                className={`px-2 py-0.5 text-xs font-semibold rounded border ${
-                  badgeColors[snapshot.main.signalStatus]
-                }`}
-              >
-                {getSignalLabel(snapshot.main.signalStatus)}
-              </span>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Fader:{' '}
+                <span className="font-mono-tabular text-slate-200">
+                  {formatDb(snapshot.main.faderLeftDb)}
+                </span>
+                {' · '}
+                Estado: {snapshot.main.mutedLeft ? 'Mutado' : 'Ativo'}
+              </p>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Fader MAIN: <span className="font-mono-tabular text-slate-200">{formatDb(snapshot.main.faderDb)}</span>
-              {' · '}
-              Estado: {snapshot.main.muted ? 'Mutado' : 'Ativo'}
-            </p>
+            <span
+              className={`px-2 py-0.5 text-xs font-semibold rounded border ${
+                badgeColors[snapshot.main.signalStatusLeft]
+              }`}
+            >
+              {getSignalLabel(snapshot.main.signalStatusLeft)}
+            </span>
           </div>
 
-          <div className="flex-1 max-w-xl space-y-2">
-            <div className="flex items-center gap-3">
-              <span className="w-4 text-xs font-mono-tabular text-slate-400">L</span>
-              <div className="flex-1 h-3 rounded bg-[#080A0D] border border-[#1E242E] overflow-hidden">
-                <div
-                  style={{ width: `${meterDbToPercent(snapshot.main.meterLeftDb)}%` }}
-                  className={`h-full transition-all duration-75 ${
-                    barColors[snapshot.main.signalStatus]
-                  }`}
-                />
-              </div>
-              <span className="w-14 text-right text-xs font-mono-tabular text-slate-300">
-                {formatMeterDb(snapshot.main.meterLeftDb)} dBFS
-              </span>
+          <div className="flex items-center gap-3">
+            <span className="w-4 text-xs font-mono-tabular text-slate-400">L</span>
+            <div className="flex-1 h-3.5 rounded bg-[#080A0D] border border-[#1E242E] overflow-hidden">
+              <div
+                style={{ width: `${meterDbToPercent(snapshot.main.meterLeftDb)}%` }}
+                className={`h-full transition-all duration-75 ${
+                  barColors[snapshot.main.signalStatusLeft]
+                }`}
+              />
             </div>
-            <div className="flex items-center gap-3">
-              <span className="w-4 text-xs font-mono-tabular text-slate-400">R</span>
-              <div className="flex-1 h-3 rounded bg-[#080A0D] border border-[#1E242E] overflow-hidden">
-                <div
-                  style={{ width: `${meterDbToPercent(snapshot.main.meterRightDb)}%` }}
-                  className={`h-full transition-all duration-75 ${
-                    barColors[snapshot.main.signalStatus]
-                  }`}
-                />
-              </div>
-              <span className="w-14 text-right text-xs font-mono-tabular text-slate-300">
-                {formatMeterDb(snapshot.main.meterRightDb)} dBFS
-              </span>
+            <span className="w-16 text-right text-xs font-mono-tabular text-slate-300">
+              {formatMeterDb(snapshot.main.meterLeftDb)} dBFS
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[#2D3646] bg-[#131820] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-100">
+                MASTER R — Caixas Principais
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Fader:{' '}
+                <span className="font-mono-tabular text-slate-200">
+                  {formatDb(snapshot.main.faderRightDb)}
+                </span>
+                {' · '}
+                Estado: {snapshot.main.mutedRight ? 'Mutado' : 'Ativo'}
+              </p>
             </div>
+            <span
+              className={`px-2 py-0.5 text-xs font-semibold rounded border ${
+                badgeColors[snapshot.main.signalStatusRight]
+              }`}
+            >
+              {getSignalLabel(snapshot.main.signalStatusRight)}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="w-4 text-xs font-mono-tabular text-slate-400">R</span>
+            <div className="flex-1 h-3.5 rounded bg-[#080A0D] border border-[#1E242E] overflow-hidden">
+              <div
+                style={{ width: `${meterDbToPercent(snapshot.main.meterRightDb)}%` }}
+                className={`h-full transition-all duration-75 ${
+                  barColors[snapshot.main.signalStatusRight]
+                }`}
+              />
+            </div>
+            <span className="w-16 text-right text-xs font-mono-tabular text-slate-300">
+              {formatMeterDb(snapshot.main.meterRightDb)} dBFS
+            </span>
           </div>
         </div>
       </div>

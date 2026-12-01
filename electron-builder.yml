@@ -1,0 +1,40 @@
+appId: com.axcontrol.duonn
+productName: AX Control
+copyright: Copyright © 2026 AX Control
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.ico
+  - build/icon.png
+  - package.json
+  - "!node_modules/**/*"
+
+asar: true
+
+win:
+  icon: build/icon.ico
+  executableName: AX-Control
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  artifactName: AX-Control-Setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AX Control
+  uninstallDisplayName: AX Control
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  deleteAppDataOnUninstall: false

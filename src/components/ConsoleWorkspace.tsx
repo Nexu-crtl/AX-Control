@@ -24,9 +24,14 @@ interface ConsoleWorkspaceProps {
   onToggleChannelMute: (channelId: number) => void;
   onToggleChannelSolo: (channelId: number) => void;
   onUpdateChannelLabel: (channelId: number, label: string) => void;
-  onChangeMainFader: (db: number) => void;
-  onAdjustMainFader: (deltaDb: number) => void;
+  onChangeMainLeftFader: (db: number) => void;
+  onAdjustMainLeftFader: (deltaDb: number) => void;
+  onChangeMainRightFader: (db: number) => void;
+  onAdjustMainRightFader: (deltaDb: number) => void;
+  onToggleMainLeftMute: () => void;
+  onToggleMainRightMute: () => void;
   onToggleMainMute: () => void;
+  onResetBothMains: () => void;
   onClearAllSolo: () => void;
   onResetClip: () => void;
 }
@@ -52,9 +57,14 @@ export const ConsoleWorkspace: React.FC<ConsoleWorkspaceProps> = ({
   onToggleChannelMute,
   onToggleChannelSolo,
   onUpdateChannelLabel,
-  onChangeMainFader,
-  onAdjustMainFader,
+  onChangeMainLeftFader,
+  onAdjustMainLeftFader,
+  onChangeMainRightFader,
+  onAdjustMainRightFader,
+  onToggleMainLeftMute,
+  onToggleMainRightMute,
   onToggleMainMute,
+  onResetBothMains,
   onClearAllSolo,
   onResetClip,
 }) => {
@@ -162,7 +172,7 @@ export const ConsoleWorkspace: React.FC<ConsoleWorkspaceProps> = ({
         </div>
       </div>
 
-      {/* Main Console Layout: 24 Channels (groups of 8) + MAIN Output */}
+      {/* Main Console Layout: 24 Channels (groups of 8) + MASTER L/R Output */}
       <div className="flex flex-col xl:flex-row items-stretch gap-4">
         {/* Channel Banks Area */}
         <div className="flex-1 min-w-0 space-y-5">
@@ -202,8 +212,8 @@ export const ConsoleWorkspace: React.FC<ConsoleWorkspaceProps> = ({
           ))}
         </div>
 
-        {/* Dedicated MAIN Section */}
-        <div className="w-full xl:w-[215px] shrink-0">
+        {/* Dedicated MASTER L/R Section */}
+        <div className="w-full xl:w-[285px] shrink-0">
           <div className="xl:sticky xl:top-[76px]">
             <MainSection
               main={snapshot.main as MainBusState}
@@ -211,9 +221,14 @@ export const ConsoleWorkspace: React.FC<ConsoleWorkspaceProps> = ({
               sensitivity={sensitivity}
               visuals={visuals}
               activeSoloCount={activeSoloCount}
-              onChangeFader={onChangeMainFader}
-              onAdjustFader={onAdjustMainFader}
-              onToggleMute={onToggleMainMute}
+              onChangeLeftFader={onChangeMainLeftFader}
+              onAdjustLeftFader={onAdjustMainLeftFader}
+              onChangeRightFader={onChangeMainRightFader}
+              onAdjustRightFader={onAdjustMainRightFader}
+              onToggleLeftMute={onToggleMainLeftMute}
+              onToggleRightMute={onToggleMainRightMute}
+              onToggleMasterMute={onToggleMainMute}
+              onResetBothToUnity={onResetBothMains}
               onClearAllSolo={onClearAllSolo}
               onResetClip={onResetClip}
             />

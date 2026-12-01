@@ -109,11 +109,43 @@ export default function App() {
           break;
         case 'main_up':
           connection.adjustMainFader(step);
-          showShortcutFeedback(`Atalho ${binding.combo}: MAIN (+${step.toFixed(1)} dB)`);
+          showShortcutFeedback(
+            `Atalho ${binding.combo}: MASTER L/R (+${step.toFixed(1)} dB)`
+          );
           break;
         case 'main_down':
           connection.adjustMainFader(-step);
-          showShortcutFeedback(`Atalho ${binding.combo}: MAIN (-${step.toFixed(1)} dB)`);
+          showShortcutFeedback(
+            `Atalho ${binding.combo}: MASTER L/R (-${step.toFixed(1)} dB)`
+          );
+          break;
+        case 'main_left_up':
+          connection.adjustMainLeftFader(step);
+          showShortcutFeedback(
+            `Atalho ${binding.combo}: MASTER L (+${step.toFixed(1)} dB)`
+          );
+          break;
+        case 'main_left_down':
+          connection.adjustMainLeftFader(-step);
+          showShortcutFeedback(
+            `Atalho ${binding.combo}: MASTER L (-${step.toFixed(1)} dB)`
+          );
+          break;
+        case 'main_right_up':
+          connection.adjustMainRightFader(step);
+          showShortcutFeedback(
+            `Atalho ${binding.combo}: MASTER R (+${step.toFixed(1)} dB)`
+          );
+          break;
+        case 'main_right_down':
+          connection.adjustMainRightFader(-step);
+          showShortcutFeedback(
+            `Atalho ${binding.combo}: MASTER R (-${step.toFixed(1)} dB)`
+          );
+          break;
+        case 'main_unity_all':
+          connection.resetBothMainsToUnity();
+          showShortcutFeedback(`Atalho ${binding.combo}: MASTER L/R em 0.0 dB`);
           break;
         case 'reset_clip_indicators':
           connection.resetClipIndicators();
@@ -208,9 +240,18 @@ export default function App() {
             onToggleChannelMute={(id) => connection.toggleChannelMute(id)}
             onToggleChannelSolo={(id) => connection.toggleChannelSolo(id)}
             onUpdateChannelLabel={updateChannelLabel}
-            onChangeMainFader={(db) => connection.setMainFader(db)}
-            onAdjustMainFader={(delta) => connection.adjustMainFader(delta)}
+            onChangeMainLeftFader={(db) => connection.setMainLeftFader(db)}
+            onAdjustMainLeftFader={(delta) =>
+              connection.adjustMainLeftFader(delta)
+            }
+            onChangeMainRightFader={(db) => connection.setMainRightFader(db)}
+            onAdjustMainRightFader={(delta) =>
+              connection.adjustMainRightFader(delta)
+            }
+            onToggleMainLeftMute={() => connection.toggleMainLeftMute()}
+            onToggleMainRightMute={() => connection.toggleMainRightMute()}
             onToggleMainMute={() => connection.toggleMainMute()}
+            onResetBothMains={() => connection.resetBothMainsToUnity()}
             onClearAllSolo={() => connection.clearAllSolo()}
             onResetClip={() => connection.resetClipIndicators()}
           />

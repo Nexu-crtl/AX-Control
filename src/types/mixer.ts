@@ -26,13 +26,20 @@ export interface ChannelState {
 }
 
 export interface MainBusState {
-  faderDb: number; // -80 to +10.0
-  muted: boolean;
+  faderLeftDb: number; // -80 to +10.0 (MASTER L - Retorno)
+  faderRightDb: number; // -80 to +10.0 (MASTER R - Caixas Principais)
+  mutedLeft: boolean;
+  mutedRight: boolean;
+  muted: boolean; // Master mute (true quando ambos L e R estão mutados)
   meterLeftDb: number;
   meterRightDb: number;
   peakLeftDb: number;
   peakRightDb: number;
+  clippedLeft: boolean;
+  clippedRight: boolean;
   clipped: boolean;
+  signalStatusLeft: SignalClassification;
+  signalStatusRight: SignalClassification;
   signalStatus: SignalClassification;
 }
 
@@ -78,6 +85,11 @@ export type ShortcutActionType =
   | 'selected_channel_unity'
   | 'main_up'
   | 'main_down'
+  | 'main_left_up'
+  | 'main_left_down'
+  | 'main_right_up'
+  | 'main_right_down'
+  | 'main_unity_all'
   | 'reset_clip_indicators';
 
 export interface ShortcutBinding {

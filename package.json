@@ -1,14 +1,22 @@
 {
-  "name": "react-example",
+  "name": "ax-control",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "AX Control — Painel complementar de controle para a mesa de som digital DUONN Axios 24",
+  "author": "AX Control",
   "type": "module",
+  "main": "dist-electron/main.cjs",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:electron": "node scripts/generate-icon.mjs && vite build && node scripts/build-electron.mjs",
+    "electron:dev": "concurrently -k \"vite --port=3000 --host=127.0.0.1\" \"wait-on http://127.0.0.1:3000 && node scripts/build-electron.mjs && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:3000 electron .\"",
+    "electron:preview": "npm run build:electron && electron .",
+    "dist:win": "npm run build:electron && electron-builder --win --x64",
+    "generate:icon": "node scripts/generate-icon.mjs",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "clean": "rm -rf dist dist-electron release server.js",
+    "lint": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -23,14 +31,19 @@
     "motion": "^12.23.24"
   },
   "devDependencies": {
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
+    "concurrently": "^10.0.7",
+    "cross-env": "^10.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "wait-on": "^9.5.1"
   }
 }
