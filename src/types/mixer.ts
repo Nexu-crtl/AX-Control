@@ -1,4 +1,4 @@
-export type AppView = 'console' | 'monitoring' | 'shortcuts' | 'settings';
+export type AppView = 'console' | 'monitoring' | 'shortcuts' | 'settings' | 'developer';
 
 export type BankSelection = 'group-1' | 'group-2' | 'group-3' | 'all';
 

@@ -13,6 +13,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'monitoring', label: 'Monitoramento' },
   { id: 'shortcuts', label: 'Atalhos' },
   { id: 'settings', label: 'Configurações' },
+  { id: 'developer', label: 'Desenvolvedor' },
 ];
 
 export const TopBar: React.FC<TopBarProps> = ({

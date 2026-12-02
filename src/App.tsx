@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConsoleWorkspace } from './components/ConsoleWorkspace';
+import { DeveloperView } from './components/DeveloperView';
 import { MonitoringView } from './components/MonitoringView';
 import { SettingsView } from './components/SettingsView';
 import { ShortcutsView } from './components/ShortcutsView';
@@ -299,6 +300,8 @@ export default function App() {
             }}
           />
         )}
+
+        {activeView === 'developer' && <DeveloperView />}
       </main>
 
       {shortcutFeedback && (

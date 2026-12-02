@@ -38,3 +38,9 @@ nsis:
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico
   deleteAppDataOnUninstall: false
+
+publish:
+  provider: github
+  owner: Nexu-crtl
+  repo: AX-Control
+  releaseType: release

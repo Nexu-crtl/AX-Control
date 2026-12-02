@@ -1,10 +1,19 @@
-import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { axUpdaterManager, UpdaterStatusPayload } from './autoUpdater.js';
+import {
+  BuildProgressEvent,
+  getDistributionStatus,
+  openReleaseDirectory,
+  revealDistributionFile,
+  runAutomatedInstallerBuild,
+} from './installerBuilder.js';
 
 const APP_TITLE = 'AX Control';
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
 const isDev = Boolean(DEV_SERVER_URL);
+const GITHUB_RELEASES_URL = 'https://github.com/Nexu-crtl/AX-Control/releases';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -104,6 +113,65 @@ function createMainWindow(): void {
   }
 }
 
+function registerIpcHandlers(): void {
+  ipcMain.handle('ax:get-runtime-info', () => {
+    const distStatus = getDistributionStatus();
+    return {
+      isDesktop: true,
+      isPackaged: app.isPackaged,
+      isDevBuildCapable: distStatus.isDevBuildCapable,
+      appName: APP_TITLE,
+      appVersion: distStatus.appVersion,
+      platform: process.platform,
+      arch: process.arch,
+    };
+  });
+
+  ipcMain.handle('ax:get-distribution-status', () => {
+    return getDistributionStatus();
+  });
+
+  ipcMain.handle('ax:start-installer-build', async () => {
+    return runAutomatedInstallerBuild((progressEvent: BuildProgressEvent) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('ax:build-progress', progressEvent);
+      }
+    });
+  });
+
+  ipcMain.handle('ax:open-release-folder', async () => {
+    return openReleaseDirectory();
+  });
+
+  ipcMain.handle('ax:reveal-installer-file', (_event, relativeName?: unknown) => {
+    const safeName = typeof relativeName === 'string' ? relativeName : undefined;
+    return revealDistributionFile(safeName);
+  });
+
+  ipcMain.handle('ax:open-github-releases', async () => {
+    await shell.openExternal(GITHUB_RELEASES_URL);
+    return { ok: true, url: GITHUB_RELEASES_URL };
+  });
+
+  ipcMain.handle('ax:get-updater-status', () => {
+    return axUpdaterManager.getStatus();
+  });
+
+  ipcMain.handle('ax:check-updates', async () => {
+    return axUpdaterManager.checkForUpdates();
+  });
+
+  ipcMain.handle('ax:download-update', async () => {
+    await axUpdaterManager.downloadUpdate();
+    return { ok: true };
+  });
+
+  ipcMain.handle('ax:install-update', () => {
+    axUpdaterManager.quitAndInstall();
+    return { ok: true };
+  });
+}
+
 // Single-instance lock: launching again focuses existing AX Control window
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
@@ -124,13 +192,13 @@ if (!gotSingleInstanceLock) {
     }
   });
 
-  ipcMain.handle('ax:get-runtime-info', () => ({
-    isDesktop: true,
-    appName: APP_TITLE,
-    appVersion: app.getVersion(),
-    platform: process.platform,
-    arch: process.arch,
-  }));
+  registerIpcHandlers();
+
+  axUpdaterManager.init((status: UpdaterStatusPayload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('ax:updater-status', status);
+    }
+  });
 
   app.whenReady().then(() => {
     createMainWindow();
